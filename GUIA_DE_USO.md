@@ -7,9 +7,9 @@ Esta guía explica cómo operar y entender cada componente del sistema Bonanza.
 El backend es el "cerebro" del sistema. Está compuesto por tres partes:
 
 ### Scraper de Datos (`backend/scraper.py`)
-- **Qué hace**: Se conecta a la Federación Nacional de Cafeteros, a Datos Abiertos Colombia y al Banco de la República para obtener los precios actuales.
+- **Qué hace**: Lee las noticias económicas del RSS de La República y las guarda en la tabla `noticias` sin duplicar enlaces. Ya no escribe en `clima_historico`: el clima diario lo registra el agente del repo `pitalito-intel`.
 - **Cómo usarlo**: Puedes ejecutarlo manualmente con `python backend/scraper.py`. 
-- **Automatización**: Usa el archivo `automatizar_scraper.bat` para que se ejecute solo cada mañana a las 6:00 AM.
+- **Automatización**: Corre solo cada mañana a las 6:00 AM con el workflow de GitHub Actions `Noticias Diarias`. Necesita el secret `SUPABASE_KEY` con la secret key del proyecto (la anon ya no puede escribir).
 
 ### Motor C++ (`backend/motor.cpp`)
 - **Qué hace**: Realiza cálculos matemáticos complejos para determinar el "Score de Riesgo". Analiza si el mercado está en "Bonanza", "Estabilidad" o "Tormenta".

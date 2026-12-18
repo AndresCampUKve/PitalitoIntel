@@ -7,7 +7,7 @@ Sistema de Inteligencia Financiera Regional diseñado para el sector cafetero de
 El proyecto está organizado de forma profesional para separar la lógica de datos de la interfaz de usuario:
 
 - **`/backend`**: Contiene la lógica del sistema.
-  - `scraper.py`: Recolector automático de precios (FNC, TRM, BanRep).
+  - `scraper.py`: Recolector diario de noticias económicas (RSS de La República) hacia la tabla `noticias`. El clima diario (TRM, café, BanRep, score) lo registra el agente del repo `pitalito-intel` en `clima_historico`.
   - `motor.cpp`: Motor de cálculo financiero de alto rendimiento en C++.
   - `alerts_engine.py`: Sistema de monitoreo y alertas críticas.
   - `.env`: Configuración de credenciales de Supabase.

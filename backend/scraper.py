@@ -180,51 +180,33 @@ def fetch_news():
                 print(f"- {titulo}")
     except Exception as e:
         print(f"Error leyendo noticias RSS: {e}")
-        noticias.append({
-            "id": str(uuid.uuid4()),
-            "titulo": "BanRep mantiene politica monetaria estable",
-            "fuente": "BanRep",
-            "fecha":  datetime.datetime.now().isoformat(),
-            "enlace": "#"
-        })
+        print("-> No se guardan noticias hoy (no se inventan datos de respaldo).")
     return noticias
 
-def update_supabase(trm, cafe, noticias, motor_result=None):
-    print("Conectando con Supabase...")
-    fecha_hoy   = datetime.datetime.now().strftime("%Y-%m-%d")
-    TASA_BANREP = 9.75
-
-    # ===== SCORE: Motor C++ primero, Python como respaldo =====
-    if motor_result:
-        score_riesgo = motor_result['score']
-        clima        = motor_result['clima']
-        print(f"[C++] Score: {score_riesgo}/100 -> {clima}")
-    else:
-        score_riesgo, clima = calcular_score_python(trm, cafe, TASA_BANREP)
-        print(f"[PY]  Score: {score_riesgo}/100 -> {clima}")
-
-    clima_data = {
-        "precio_cafe":  cafe,
-        "trm":          trm,
-        "tasa_banrep":  TASA_BANREP,
-        "score_riesgo": score_riesgo,
-        "clima":        clima,
-        "fecha":        fecha_hoy
-    }
-
+def noticia_existe(enlace):
+    """True si ya hay una noticia con ese enlace (evita duplicados diarios)."""
+    if not enlace or enlace == '#':
+        return False
     try:
-        req = urllib.request.Request(
-            f"{SB_URL}/rest/v1/clima_historico",
-            data=json.dumps(clima_data).encode('utf-8'),
-            headers=HEADERS, method='POST'
-        )
-        urllib.request.urlopen(req)
-        print("-> Histórico insertado correctamente.")
+        url = f"{SB_URL}/rest/v1/noticias?enlace=eq.{urllib.parse.quote(enlace, safe='')}&select=id"
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req) as r:
+            return len(json.loads(r.read())) > 0
     except Exception as e:
-        print(f"Error insertando clima: {e}")
+        print(f"-> No se pudo verificar duplicado: {e}")
+        return False
 
+
+def guardar_noticias(noticias):
+    """Guarda solo noticias. El clima diario lo registra el agente de pitalito-intel
+    (tabla clima_historico); este script ya no escribe ahí para no mezclar fórmulas."""
     print("Insertando Noticias...")
+    nuevas = 0
+    errores = 0
     for n in noticias:
+        if noticia_existe(n['enlace']):
+            print(f"-> Ya existe: {n['titulo'][:45]}...")
+            continue
         try:
             req = urllib.request.Request(
                 f"{SB_URL}/rest/v1/noticias",
@@ -232,13 +214,13 @@ def update_supabase(trm, cafe, noticias, motor_result=None):
                 headers=HEADERS, method='POST'
             )
             urllib.request.urlopen(req)
+            nuevas += 1
             print(f"-> Noticia: {n['titulo'][:45]}...")
         except Exception as e:
-            msg = str(e)
-            if "does not exist" in msg or "404" in msg:
-                print("-> Tabla 'noticias' no existe. Omitiendo.")
-                break
+            errores += 1
             print(f"-> Error: {e}")
+    print(f"Noticias nuevas: {nuevas} | errores: {errores}")
+    return errores == 0
 
 
 if __name__ == "__main__":
@@ -247,19 +229,12 @@ if __name__ == "__main__":
     print(f"  {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Pitalito, Huila")
     print(f"{'='*56}\n")
 
-    # 1. Compilar Motor C++ si es necesario
-    motor_ok = compile_motor()
-
-    # 2. Recolectar datos del mercado
-    trm_actual  = fetch_trm()
-    cafe_actual = fetch_coffee_price()
-    novedades   = fetch_news()
-
-    # 3. Ejecutar Motor C++ de Inteligencia Financiera
-    motor_result = call_motor(cafe_actual, trm_actual, 9.75) if motor_ok else None
-
-    # 4. Guardar en Supabase con el score de C++
-    update_supabase(trm_actual, cafe_actual, novedades, motor_result)
+    # El clima (TRM, café, BanRep, score) lo registra el agente diario de pitalito-intel.
+    # Este script solo recolecta noticias.
+    novedades = fetch_news()
+    ok = guardar_noticias(novedades)
+    if not ok:
+        exit(1)
 
     print(f"\n{'='*56}")
     print(f"  Recoleccion completada. * Bonanza actualizado.")
